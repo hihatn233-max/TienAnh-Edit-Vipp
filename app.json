@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "TienAnh Editor",
+    "slug": "tienanh-editor",
+    "version": "3.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#0a0a0a"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.tienanh.editor",
+      "buildNumber": "1",
+      "deploymentTarget": "15.0",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Cần micro để thu âm giọng nói",
+        "NSPhotoLibraryUsageDescription": "Cần thư viện ảnh để chọn video",
+        "NSPhotoLibraryAddUsageDescription": "Cần lưu video vào thư viện",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}
