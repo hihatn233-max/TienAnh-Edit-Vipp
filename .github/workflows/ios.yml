@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -21,38 +21,6 @@ jobs:
 
       - name: Expo prebuild (ios)
         run: npx expo prebuild --platform ios --no-install
-
-      - name: Patch ffmpeg-kit podspec (drop ~> 6.0 pin)
-        run: |
-          PODSPEC="node_modules/ffmpeg-kit-react-native/ffmpeg-kit-react-native.podspec"
-          ls -la "$PODSPEC"
-          # Bỏ version constraint cho ffmpeg-kit-ios-* để override được sang 7.0.2
-          perl -i.bak -pe "s/(ffmpeg-kit-ios-\w+)',\s*'[^']*'/\$1'/g" "$PODSPEC"
-          echo "=== podspec sau khi patch ==="
-          grep "ffmpeg-kit-ios-" "$PODSPEC" || true
-
-      - name: Patch Podfile (ffmpeg-kit-ios-https from fork)
-        run: |
-          cd ios
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("Podfile")
-          src = p.read_text()
-          anchor = "use_expo_modules!"
-          inject = (
-              "use_expo_modules!\n"
-              "  pod 'ffmpeg-kit-ios-https', "
-              ":http => 'https://github.com/ffmpeg-kit-com/free/releases/download/v7.0.2/ffmpeg-kit-https-7.0.2-ios-xcframework.zip'\n"
-          )
-          if anchor in src and "ffmpeg-kit-ios-https" not in src:
-              src = src.replace(anchor, inject, 1)
-              p.write_text(src)
-              print("Podfile patched")
-          else:
-              print("Podfile anchor not found or already patched")
-          PY
-          echo "=== Podfile head ==="
-          head -40 Podfile
 
       - name: Install Pods
         run: |
