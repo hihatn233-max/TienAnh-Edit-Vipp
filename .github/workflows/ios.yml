@@ -30,10 +30,26 @@ jobs:
       - name: Build unsigned .app
         run: |
           cd ios
-          WORKSPACE=$(ls *.xcworkspace | head -1 | sed 's/.xcworkspace//')
+          # Lấy tên project từ .xcodeproj ở root ios/ (bỏ qua Pods/)
+          PROJ=$(find . -maxdepth 1 -name "*.xcodeproj" | head -1 | sed 's|^\./||; s|\.xcodeproj$||')
+          if [ -z "$PROJ" ]; then
+            echo "Không tìm thấy .xcodeproj ở ios/"
+            ls -la
+            exit 1
+          fi
+          echo "PROJ=$PROJ"
+
+          WORKSPACE="${PROJ}.xcworkspace"
+          if [ ! -d "$WORKSPACE" ]; then
+            echo "Không thấy $WORKSPACE — fallback dùng .xcodeproj"
+            WORKSPACE="${PROJ}.xcodeproj"
+          fi
+          echo "WORKSPACE=$WORKSPACE"
+          echo "Scheme=$PROJ"
+
           xcodebuild \
-            -workspace "${WORKSPACE}.xcworkspace" \
-            -scheme "${WORKSPACE}" \
+            -workspace "$WORKSPACE" \
+            -scheme "$PROJ" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
