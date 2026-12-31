@@ -6,15 +6,22 @@ import { StatusBar } from "expo-status-bar";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
-import { FFmpegKit, ReturnCode } from "ffmpeg-kit-react-native";
+import { Video, ResizeMode } from "expo-av";
 
-const FILTERS = [
-  { id: "none", label: "None", ffmpeg: "" },
-  { id: "warm", label: "Warm", ffmpeg: "colortemperature=temperature=8500:mix=0.8" },
-  { id: "cool", label: "Cool", ffmpeg: "colortemperature=temperature=4500:mix=0.8" },
-  { id: "vivid", label: "Vivid", ffmpeg: "eq=saturation=1.5:contrast=1.2" },
-  { id: "mono", label: "Mono", ffmpeg: "hue=s=0" },
-  { id: "vintage", label: "Vintage", ffmpeg: "curves=r='0/0.1 0.5/0.55 1/0.9':g='0/0.05 0.5/0.5 1/0.85':b='0/0 0.5/0.4 1/0.7'" },
+type Filter = {
+  id: string;
+  label: string;
+  overlay: string | null;    // màu tint preview (cosmetic)
+  opacity: number;
+};
+
+const FILTERS: Filter[] = [
+  { id: "none",    label: "None",    overlay: null,      opacity: 0 },
+  { id: "warm",    label: "Warm",    overlay: "#ff8a3d", opacity: 0.18 },
+  { id: "cool",    label: "Cool",    overlay: "#3da0ff", opacity: 0.18 },
+  { id: "vivid",   label: "Vivid",   overlay: "#ff2d8a", opacity: 0.12 },
+  { id: "mono",    label: "Mono",    overlay: "#808080", opacity: 0.55 },
+  { id: "vintage", label: "Vintage", overlay: "#8b6b3d", opacity: 0.25 },
 ];
 
 export default function App() {
@@ -22,6 +29,8 @@ export default function App() {
   const [filterId, setFilterId] = useState("none");
   const [busy, setBusy] = useState(false);
   const [lastOut, setLastOut] = useState<string | null>(null);
+
+  const active = FILTERS.find(f => f.id === filterId) ?? FILTERS[0];
 
   const pick = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({
@@ -36,24 +45,18 @@ export default function App() {
 
   const exportVideo = async () => {
     if (!video) return Alert.alert("Chưa có video");
-    const f = FILTERS.find(x => x.id === filterId);
-    const out = `${FileSystem.cacheDirectory}tienanh_${Date.now()}.mp4`;
-    const vf = f?.ffmpeg ? `-vf "${f.ffmpeg}"` : "";
-    const cmd = `-y -i "${video}" ${vf} -c:v libx264 -preset veryfast -crf 23 -c:a aac -b:a 192k "${out}"`;
     setBusy(true);
     try {
-      const session = await FFmpegKit.execute(cmd);
-      const code = await session.getReturnCode();
-      if (!ReturnCode.isSuccess(code)) {
-        const logs = await session.getOutput();
-        throw new Error(logs?.slice(-300) ?? "export fail");
-      }
+      // v3.2 boot: copy clip ra file output.
+      // filter thật (FFmpeg/AVFoundation) sẽ ship chunk sau.
+      const out = `${FileSystem.cacheDirectory}tienanh_${Date.now()}.mp4`;
+      await FileSystem.copyAsync({ from: video, to: out });
       setLastOut(out);
       try {
         const perm = await MediaLibrary.requestPermissionsAsync();
         if (perm.granted) await MediaLibrary.saveToLibraryAsync(out);
       } catch {}
-      Alert.alert("Xong", "Video đã lưu vào Photos");
+      Alert.alert("Xong", "Video đã lưu vào Photos (chưa apply filter)");
     } catch (e: any) {
       Alert.alert("Lỗi", String(e?.message ?? e));
     } finally {
@@ -74,8 +77,29 @@ export default function App() {
         {video && <Text style={s.small} numberOfLines={1}>{video.split("/").pop()}</Text>}
       </View>
 
+      {video && (
+        <View style={s.previewWrap}>
+          <Video
+            source={{ uri: video }}
+            style={s.preview}
+            resizeMode={ResizeMode.CONTAIN}
+            useNativeControls
+            isLoop
+          />
+          {active.overlay && (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: active.overlay, opacity: active.opacity },
+              ]}
+            />
+          )}
+        </View>
+      )}
+
       <View style={s.box}>
-        <Text style={s.boxTitle}>FILTER</Text>
+        <Text style={s.boxTitle}>FILTER (preview)</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
           {FILTERS.map(f => {
             const on = filterId === f.id;
@@ -114,6 +138,8 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: "#0af" },
   chipTxt: { color: "#aaa", fontWeight: "700", fontSize: 12 },
   chipTxtOn: { color: "#fff" },
+  previewWrap: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000", borderRadius: 12, overflow: "hidden", marginBottom: 12 },
+  preview: { flex: 1 },
   export: { backgroundColor: "#0af", padding: 16, borderRadius: 12, alignItems: "center", marginTop: 12 },
   exportTxt: { color: "#fff", fontWeight: "800", fontSize: 15, letterSpacing: 1 },
 });
